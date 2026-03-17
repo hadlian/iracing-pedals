@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>iRacing Pedal Checker</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #0f0f0f;
+      color: #e0e0e0;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 32px 16px;
+    }
+
+    h1 {
+      font-size: 1.4rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      color: #ffffff;
+      margin-bottom: 8px;
+    }
+
+    #status-bar {
+      font-size: 0.85rem;
+      margin-bottom: 32px;
+      padding: 6px 16px;
+      border-radius: 20px;
+      background: #1e1e1e;
+      border: 1px solid #333;
+      transition: all 0.3s;
+    }
+    #status-bar.connected    { border-color: #22c55e; color: #22c55e; }
+    #status-bar.disconnected { border-color: #ef4444; color: #ef4444; }
+    #status-bar.waiting      { border-color: #f59e0b; color: #f59e0b; }
+
+    #pedals {
+      display: flex;
+      gap: 24px;
+      align-items: flex-end;
+      margin-bottom: 32px;
+    }
+
+    .pedal-card {
+      background: #1a1a1a;
+      border: 1px solid #2a2a2a;
+      border-radius: 12px;
+      padding: 20px 16px;
+      width: 160px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      transition: border-color 0.2s;
+    }
+    .pedal-card.warning { border-color: #ef4444; }
+    .pedal-card.active  { border-color: #3b82f6; }
+
+    .pedal-label {
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #888;
+    }
+
+    .bar-track {
+      width: 48px;
+      height: 200px;
+      background: #0f0f0f;
+      border-radius: 6px;
+      border: 1px solid #333;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 0%;
+      border-radius: 4px;
+      transition: height 0.04s linear, background-color 0.2s;
+    }
+
+    .clutch-fill { background: #a78bfa; }
+    .accel-fill  { background: #22c55e; }
+    .brake-fill  { background: #ef4444; }
+
+    .bar-fill.warning { background: #ff6b00 !important; }
+
+    /* min/max markers on the bar */
+    .bar-min-marker, .bar-max-marker {
+      position: absolute;
+      left: -2px;
+      right: -2px;
+      height: 2px;
+      background: #555;
+      pointer-events: none;
+    }
+
+    .pct-value {
+      font-size: 2rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+      color: #fff;
+      min-width: 3ch;
+      text-align: center;
+    }
+
+    .pct-symbol {
+      font-size: 0.9rem;
+      color: #666;
+    }
+
+    .stats {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      color: #555;
+    }
+    .stat-row span:last-child {
+      color: #888;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .warn-label {
+      font-size: 0.7rem;
+      color: #ef4444;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      min-height: 1em;
+    }
+
+    #controls {
+      display: flex;
+      gap: 12px;
+    }
+
+    button {
+      background: #1e1e1e;
+      border: 1px solid #333;
+      color: #ccc;
+      font-size: 0.8rem;
+      padding: 8px 18px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    button:hover {
+      background: #2a2a2a;
+      border-color: #555;
+    }
+
+    #hint {
+      margin-top: 24px;
+      font-size: 0.75rem;
+      color: #444;
+      text-align: center;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>iRacing Pedal Checker</h1>
+  <div id="status-bar" class="waiting">Waiting for gamepad — press a pedal to connect</div>
+
+  <div id="pedals">
+    <div class="pedal-card" id="card-clutch">
+      <div class="pedal-label">Clutch</div>
+      <div class="bar-track">
+        <div class="bar-min-marker" id="min-marker-clutch"></div>
+        <div class="bar-max-marker" id="max-marker-clutch"></div>
+        <div class="bar-fill clutch-fill" id="bar-clutch"></div>
+      </div>
+      <div>
+        <span class="pct-value" id="val-clutch">0</span><span class="pct-symbol">%</span>
+      </div>
+      <div class="stats">
+        <div class="stat-row"><span>Min seen</span><span id="min-clutch">—</span></div>
+        <div class="stat-row"><span>Max seen</span><span id="max-clutch">—</span></div>
+      </div>
+      <div class="warn-label" id="warn-clutch"></div>
+    </div>
+
+    <div class="pedal-card" id="card-accel">
+      <div class="pedal-label">Accel</div>
+      <div class="bar-track">
+        <div class="bar-min-marker" id="min-marker-accel"></div>
+        <div class="bar-max-marker" id="max-marker-accel"></div>
+        <div class="bar-fill accel-fill" id="bar-accel"></div>
+      </div>
+      <div>
+        <span class="pct-value" id="val-accel">0</span><span class="pct-symbol">%</span>
+      </div>
+      <div class="stats">
+        <div class="stat-row"><span>Min seen</span><span id="min-accel">—</span></div>
+        <div class="stat-row"><span>Max seen</span><span id="max-accel">—</span></div>
+      </div>
+      <div class="warn-label" id="warn-accel"></div>
+    </div>
+
+    <div class="pedal-card" id="card-brake">
+      <div class="pedal-label">Brake</div>
+      <div class="bar-track">
+        <div class="bar-min-marker" id="min-marker-brake"></div>
+        <div class="bar-max-marker" id="max-marker-brake"></div>
+        <div class="bar-fill brake-fill" id="bar-brake"></div>
+      </div>
+      <div>
+        <span class="pct-value" id="val-brake">0</span><span class="pct-symbol">%</span>
+      </div>
+      <div class="stats">
+        <div class="stat-row"><span>Min seen</span><span id="min-brake">—</span></div>
+        <div class="stat-row"><span>Max seen</span><span id="max-brake">—</span></div>
+      </div>
+      <div class="warn-label" id="warn-brake"></div>
+    </div>
+  </div>
+
+  <div id="controls">
+    <button id="btn-reset">Reset Min / Max</button>
+    <button id="btn-noise">Noise Test (5s)</button>
+  </div>
+
+  <div id="hint">
+    Open in Chrome or Edge &nbsp;·&nbsp; Press any pedal to wake the gamepad API<br>
+    Axis order: X = Clutch &nbsp; Y = Accel &nbsp; Z = Brake
+  </div>
+
+<script>
+  // ── State ────────────────────────────────────────────────────────────────────
+
+  const pedals = ['clutch', 'accel', 'brake'];
+
+  const state = {
+    clutch: { min: null, max: null, noiseRef: null, noiseSamples: [] },
+    accel:  { min: null, max: null, noiseRef: null, noiseSamples: [] },
+    brake:  { min: null, max: null, noiseRef: null, noiseSamples: [] },
+  };
+
+  // ── DOM refs ─────────────────────────────────────────────────────────────────
+
+  const statusBar = document.getElementById('status-bar');
+  const el = {};
+  pedals.forEach(p => {
+    el[p] = {
+      bar:       document.getElementById(`bar-${p}`),
+      val:       document.getElementById(`val-${p}`),
+      min:       document.getElementById(`min-${p}`),
+      max:       document.getElementById(`max-${p}`),
+      warn:      document.getElementById(`warn-${p}`),
+      card:      document.getElementById(`card-${p}`),
+      minMarker: document.getElementById(`min-marker-${p}`),
+      maxMarker: document.getElementById(`max-marker-${p}`),
+    };
+  });
+
+  // ── Gamepad helpers ──────────────────────────────────────────────────────────
+
+  // Gamepad API axes are -1.0 to 1.0; convert to 0–100%
+  function axisToPct(axisValue) {
+    return Math.round(((axisValue + 1) / 2) * 100);
+  }
+
+  function getActiveGamepad() {
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    for (const pad of pads) {
+      if (pad && pad.connected) return pad;
+    }
+    return null;
+  }
+
+  // ── Rendering ────────────────────────────────────────────────────────────────
+
+  function updatePedal(name, pct) {
+    const s = state[name];
+    const e = el[name];
+
+    // Track min/max
+    if (s.min === null || pct < s.min) s.min = pct;
+    if (s.max === null || pct > s.max) s.max = pct;
+
+    // Bar fill
+    e.bar.style.height = pct + '%';
+
+    // Min/max markers (bottom = 0%, top = 100%)
+    e.minMarker.style.bottom = (s.min ?? 0) + '%';
+    e.maxMarker.style.bottom = (s.max ?? 0) + '%';
+
+    // Text
+    e.val.textContent = pct;
+    e.min.textContent = s.min !== null ? s.min + '%' : '—';
+    e.max.textContent = s.max !== null ? s.max + '%' : '—';
+
+    // Warnings
+    let warn = '';
+    let isWarning = false;
+
+    if (pct >= 99) { warn = 'PEGGED HIGH'; isWarning = true; }
+    else if (pct <= 1 && s.max !== null && s.max > 5) { warn = 'PEGGED LOW'; isWarning = true; }
+
+    e.warn.textContent = warn;
+    e.card.classList.toggle('warning', isWarning);
+    e.card.classList.toggle('active', !isWarning && pct > 2);
+    e.bar.classList.toggle('warning', isWarning);
+  }
+
+  // ── Noise test ───────────────────────────────────────────────────────────────
+
+  let noiseTesting = false;
+  let noiseStart = null;
+  const NOISE_DURATION = 5000;
+
+  function startNoiseTest() {
+    if (noiseTesting) return;
+    noiseTesting = true;
+    noiseStart = performance.now();
+    pedals.forEach(p => { state[p].noiseSamples = []; });
+    document.getElementById('btn-noise').textContent = 'Testing…';
+  }
+
+  function tickNoiseTest(now, values) {
+    if (!noiseTesting) return;
+    pedals.forEach((p, i) => state[p].noiseSamples.push(values[i]));
+
+    if (now - noiseStart >= NOISE_DURATION) {
+      noiseTesting = false;
+      document.getElementById('btn-noise').textContent = 'Noise Test (5s)';
+      showNoiseResults();
+    }
+  }
+
+  function showNoiseResults() {
+    pedals.forEach(p => {
+      const samples = state[p].noiseSamples;
+      if (!samples.length) return;
+      const min = Math.min(...samples);
+      const max = Math.max(...samples);
+      const spread = max - min;
+      const label = spread <= 1 ? `Noise: ${spread}% ✓` : `Noise: ${spread}% ⚠`;
+      el[p].warn.textContent = label;
+      el[p].warn.style.color = spread <= 1 ? '#22c55e' : '#f59e0b';
+    });
+    // Clear warn colour after 4s
+    setTimeout(() => {
+      pedals.forEach(p => {
+        el[p].warn.style.color = '';
+      });
+    }, 4000);
+  }
+
+  // ── Reset ────────────────────────────────────────────────────────────────────
+
+  function resetMinMax() {
+    pedals.forEach(p => {
+      state[p].min = null;
+      state[p].max = null;
+      el[p].min.textContent = '—';
+      el[p].max.textContent = '—';
+      el[p].minMarker.style.bottom = '0%';
+      el[p].maxMarker.style.bottom = '0%';
+    });
+  }
+
+  // ── Main loop ─────────────────────────────────────────────────────────────────
+
+  let lastConnected = false;
+
+  function tick(now) {
+    requestAnimationFrame(tick);
+
+    const pad = getActiveGamepad();
+
+    if (!pad) {
+      if (lastConnected) {
+        statusBar.className = 'disconnected';
+        statusBar.textContent = 'Gamepad disconnected';
+        lastConnected = false;
+      }
+      return;
+    }
+
+    if (!lastConnected) {
+      statusBar.className = 'connected';
+      statusBar.textContent = `Connected: ${pad.id}`;
+      lastConnected = true;
+    }
+
+    // axes[0]=X(clutch), axes[1]=Y(accel), axes[2]=Z(brake)
+    const values = [
+      axisToPct(pad.axes[0] ?? -1),
+      axisToPct(pad.axes[1] ?? -1),
+      axisToPct(pad.axes[2] ?? -1),
+    ];
+
+    pedals.forEach((p, i) => updatePedal(p, values[i]));
+    tickNoiseTest(now, values);
+  }
+
+  // ── Event listeners ──────────────────────────────────────────────────────────
+
+  document.getElementById('btn-reset').addEventListener('click', resetMinMax);
+  document.getElementById('btn-noise').addEventListener('click', startNoiseTest);
+
+  window.addEventListener('gamepadconnected', e => {
+    statusBar.className = 'connected';
+    statusBar.textContent = `Connected: ${e.gamepad.id}`;
+    lastConnected = true;
+  });
+
+  window.addEventListener('gamepaddisconnected', () => {
+    statusBar.className = 'disconnected';
+    statusBar.textContent = 'Gamepad disconnected';
+    lastConnected = false;
+  });
+
+  // ── Start ────────────────────────────────────────────────────────────────────
+
+  requestAnimationFrame(tick);
+</script>
+</body>
+</html>
