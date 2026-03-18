@@ -198,23 +198,6 @@
       <div class="warn-label" id="warn-clutch"></div>
     </div>
 
-    <div class="pedal-card" id="card-accel">
-      <div class="pedal-label">Accel</div>
-      <div class="bar-track">
-        <div class="bar-min-marker" id="min-marker-accel"></div>
-        <div class="bar-max-marker" id="max-marker-accel"></div>
-        <div class="bar-fill accel-fill" id="bar-accel"></div>
-      </div>
-      <div>
-        <span class="pct-value" id="val-accel">0</span><span class="pct-symbol">%</span>
-      </div>
-      <div class="stats">
-        <div class="stat-row"><span>Min seen</span><span id="min-accel">—</span></div>
-        <div class="stat-row"><span>Max seen</span><span id="max-accel">—</span></div>
-      </div>
-      <div class="warn-label" id="warn-accel"></div>
-    </div>
-
     <div class="pedal-card" id="card-brake">
       <div class="pedal-label">Brake</div>
       <div class="bar-track">
@@ -231,6 +214,23 @@
       </div>
       <div class="warn-label" id="warn-brake"></div>
     </div>
+
+    <div class="pedal-card" id="card-accel">
+      <div class="pedal-label">Accel</div>
+      <div class="bar-track">
+        <div class="bar-min-marker" id="min-marker-accel"></div>
+        <div class="bar-max-marker" id="max-marker-accel"></div>
+        <div class="bar-fill accel-fill" id="bar-accel"></div>
+      </div>
+      <div>
+        <span class="pct-value" id="val-accel">0</span><span class="pct-symbol">%</span>
+      </div>
+      <div class="stats">
+        <div class="stat-row"><span>Min seen</span><span id="min-accel">—</span></div>
+        <div class="stat-row"><span>Max seen</span><span id="max-accel">—</span></div>
+      </div>
+      <div class="warn-label" id="warn-accel"></div>
+    </div>
   </div>
 
   <div id="controls">
@@ -240,7 +240,7 @@
 
   <div id="hint">
     Open in Chrome or Edge &nbsp;·&nbsp; Press any pedal to wake the gamepad API<br>
-    Axis order: X = Clutch &nbsp; Y = Accel &nbsp; Z = Brake
+    Axis order: X = Clutch &nbsp; Z = Brake &nbsp; Y = Accel
   </div>
 
 <script>
